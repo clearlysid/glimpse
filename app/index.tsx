@@ -1,21 +1,33 @@
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as MediaLibrary from "expo-media-library";
 import { useRef } from "react";
 
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
+  const [mediaPermission, requestMediaPermission] = MediaLibrary.usePermissions(
+    { writeOnly: true },
+  );
   const cameraRef = useRef<CameraView>(null);
 
-  if (!permission) {
+  if (!permission || !mediaPermission) {
     return <View style={styles.container} />;
   }
 
-  if (!permission.granted) {
+  if (!permission.granted || !mediaPermission.granted) {
     return (
       <View style={styles.container}>
-        <Text style={styles.text}>Camera permission required</Text>
-        <Text style={styles.permissionButton} onPress={requestPermission}>
-          Grant Permission
+        <Text style={styles.text}>
+          Camera and media library permissions required
+        </Text>
+        <Text
+          style={styles.permissionButton}
+          onPress={() => {
+            requestPermission();
+            requestMediaPermission();
+          }}
+        >
+          Grant Permissions
         </Text>
       </View>
     );
@@ -26,7 +38,8 @@ export default function CameraScreen() {
       shutterSound: false,
     });
     if (photo) {
-      console.log("Photo taken:", photo.uri);
+      await MediaLibrary.saveToLibraryAsync(photo.uri);
+      console.log("Photo saved to gallery");
     }
   };
 
