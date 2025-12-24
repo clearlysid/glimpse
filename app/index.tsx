@@ -1,6 +1,8 @@
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as MediaLibrary from "expo-media-library";
+import * as Linking from "expo-linking";
+import * as IntentLauncher from "expo-intent-launcher";
 import { useRef } from "react";
 
 export default function CameraScreen() {
@@ -43,12 +45,32 @@ export default function CameraScreen() {
     }
   };
 
+  const openGallery = () => {
+    if (Platform.OS === "ios") {
+      Linking.openURL("photos-redirect://");
+    } else {
+      IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+        type: "image/*",
+      });
+    }
+  };
+
+  const openSettings = () => {
+    console.log("Settings pressed");
+  };
+
   return (
     <View style={styles.container}>
       <CameraView style={styles.camera} facing="back" ref={cameraRef} />
       <View style={styles.buttonContainer}>
+        <Pressable style={styles.iconButton} onPress={openGallery}>
+          <Text style={styles.icon}>🖼</Text>
+        </Pressable>
         <Pressable style={styles.captureButton} onPress={takePicture}>
           <View style={styles.captureButtonInner} />
+        </Pressable>
+        <Pressable style={styles.iconButton} onPress={openSettings}>
+          <Text style={styles.icon}>⚙️</Text>
         </Pressable>
       </View>
     </View>
@@ -68,8 +90,21 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   buttonContainer: {
-    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 40,
     paddingBottom: 28,
+  },
+  iconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  icon: {
+    fontSize: 24,
   },
   captureButton: {
     width: 64,
