@@ -3,7 +3,11 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as MediaLibrary from "expo-media-library";
 import * as Linking from "expo-linking";
 import * as IntentLauncher from "expo-intent-launcher";
-import { useRef } from "react";
+import { File, Paths } from "expo-file-system";
+import { Asset } from "expo-asset";
+import { useRef, useEffect, useState } from "react";
+import { parseCubeFile, LUT3D } from "../lib/lut-parser";
+import { WebGLProcessor, WebGLProcessorRef } from "../lib/lut-processor-webgl";
 
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -11,6 +15,20 @@ export default function CameraScreen() {
     { writeOnly: true },
   );
   const cameraRef = useRef<CameraView>(null);
+  const processorRef = useRef<WebGLProcessorRef>(null);
+  const [lut, setLut] = useState<LUT3D | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const asset = Asset.fromModule(require("../assets/luts/Gold.cube"));
+      await asset.downloadAsync();
+      if (asset.localUri) {
+        const response = await fetch(asset.localUri);
+        const content = await response.text();
+        setLut(parseCubeFile(content));
+      }
+    })();
+  }, []);
 
   if (!permission || !mediaPermission) {
     return <View style={styles.container} />;
@@ -36,12 +54,26 @@ export default function CameraScreen() {
   }
 
   const takePicture = async () => {
-    const photo = await cameraRef.current?.takePictureAsync({
-      shutterSound: false,
-    });
-    if (photo) {
-      await MediaLibrary.saveToLibraryAsync(photo.uri);
-      console.log("Photo saved to gallery");
+    try {
+      const photo = await cameraRef.current?.takePictureAsync({
+        shutterSound: false,
+        base64: true,
+      });
+      if (photo?.base64 && processorRef.current) {
+        const dataUri = `data:image/jpeg;base64,${photo.base64}`;
+        const processed = await processorRef.current.processImage(dataUri);
+
+        // Save processed image
+        const base64Data = processed.replace(/^data:image\/\w+;base64,/, "");
+        const file = new File(Paths.cache, `processed_${Date.now()}.jpg`);
+        file.write(base64Data, { encoding: "base64" });
+        await MediaLibrary.saveToLibraryAsync(file.uri);
+        file.delete();
+
+        console.log("Photo processed and saved");
+      }
+    } catch (e) {
+      console.error("Capture error:", e);
     }
   };
 
@@ -61,7 +93,9 @@ export default function CameraScreen() {
 
   return (
     <View style={styles.container}>
-      <CameraView style={styles.camera} facing="back" ref={cameraRef} />
+      <CameraView style={styles.camera} facing="back" ref={cameraRef}>
+        <WebGLProcessor ref={processorRef} lut={lut} />
+      </CameraView>
       <View style={styles.buttonContainer}>
         <Pressable style={styles.iconButton} onPress={openGallery}>
           <Text style={styles.icon}>🖼</Text>
