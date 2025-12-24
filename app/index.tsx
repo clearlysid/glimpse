@@ -1,9 +1,43 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Pressable } from "react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { useRef } from "react";
 
 export default function CameraScreen() {
+  const [permission, requestPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
+
+  if (!permission) {
+    return <View style={styles.container} />;
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.text}>Camera permission required</Text>
+        <Text style={styles.permissionButton} onPress={requestPermission}>
+          Grant Permission
+        </Text>
+      </View>
+    );
+  }
+
+  const takePicture = async () => {
+    const photo = await cameraRef.current?.takePictureAsync({
+      shutterSound: false,
+    });
+    if (photo) {
+      console.log("Photo taken:", photo.uri);
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>Hello Glimpse</Text>
+      <CameraView style={styles.camera} facing="back" ref={cameraRef} />
+      <View style={styles.buttonContainer}>
+        <Pressable style={styles.captureButton} onPress={takePicture}>
+          <View style={styles.captureButtonInner} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -12,11 +46,42 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#000",
+    paddingTop: 32,
+    gap: 16,
+  },
+  camera: {
+    flex: 1,
+    borderRadius: 28,
+    overflow: "hidden",
+  },
+  buttonContainer: {
+    alignSelf: "center",
+    paddingBottom: 28,
+  },
+  captureButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 40,
+    backgroundColor: "rgba(255,255,255,0.3)",
     justifyContent: "center",
     alignItems: "center",
   },
+  captureButtonInner: {
+    width: 48,
+    height: 48,
+    borderRadius: 33,
+    backgroundColor: "#fff",
+  },
   text: {
     color: "#fff",
-    fontSize: 24,
+    fontSize: 18,
+    textAlign: "center",
+    marginTop: 100,
+  },
+  permissionButton: {
+    color: "#0af",
+    fontSize: 18,
+    textAlign: "center",
+    marginTop: 20,
   },
 });
